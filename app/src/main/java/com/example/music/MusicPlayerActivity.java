@@ -33,34 +33,38 @@ public class MusicPlayerActivity extends AppCompatActivity {
     private SeekBar seekBar;
     private FloatingActionButton btnPlayPause;
     private ImageButton btnPrev, btnNext, btnFavorite, btnBack, btnShuffle, btnRepeat;
-    private MediaPlayer mediaPlayer;
-    private final Handler handler = new Handler();
     private ObjectAnimator rotationAnimator;
-    private Song currentSong;
-    private List<Song> songList;
-    private int currentPosition;
     private MusicViewModel viewModel;
-    private boolean isPlaying = false;
-    private boolean isPrepared = false;
-    private boolean isShuffle = false;
-    private boolean isRepeat = false;
+    
+    private MusicPlayerManager playerManager;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_music_player);
 
-        currentSong = (Song) getIntent().getSerializableExtra("SONG");
-        songList = (List<Song>) getIntent().getSerializableExtra("SONG_LIST");
-        currentPosition = getIntent().getIntExtra("POSITION", 0);
-
-        if (songList == null) {
-            songList = new ArrayList<>();
-            if (currentSong != null) songList.add(currentSong);
-        }
-
+        playerManager = MusicPlayerManager.getInstance();
         viewModel = new ViewModelProvider(this).get(MusicViewModel.class);
 
+        // Check if launched with a new song
+        Song newSong = (Song) getIntent().getSerializableExtra("SONG");
+        List<Song> newSongList = (List<Song>) getIntent().getSerializableExtra("SONG_LIST");
+        int newPosition = getIntent().getIntExtra("POSITION", 0);
+
+        if (newSong != null && newSongList != null) {
+            // Only play if it's a new song or not currently playing this exact one
+            if (playerManager.getCurrentSong() == null || playerManager.getCurrentSong().getId() != newSong.getId()) {
+                playerManager.playSong(newSongList, newPosition);
+            }
+        }
+
+        initViews();
+        setupRotationAnimation();
+        setupListeners();
+        updateUI();
+    }
+
+    private void initViews() {
         ivPlayerImage = findViewById(R.id.iv_player_image);
         tvTitle = findViewById(R.id.tv_player_title);
         tvArtist = findViewById(R.id.tv_player_artist);
@@ -74,26 +78,25 @@ public class MusicPlayerActivity extends AppCompatActivity {
         btnBack = findViewById(R.id.btn_back);
         btnShuffle = findViewById(R.id.btn_shuffle);
         btnRepeat = findViewById(R.id.btn_repeat);
+    }
 
-        setupRotationAnimation();
-        updateUI();
-        setupPlayer();
-
+    private void setupListeners() {
         btnBack.setOnClickListener(v -> finish());
-
         btnPlayPause.setOnClickListener(v -> {
-            if (!isPrepared) return;
-            if (isPlaying) {
-                pauseMusic();
+            if (playerManager.isPlaying()) {
+                playerManager.pause();
             } else {
-                playMusic();
+                playerManager.resume();
             }
         });
-
-        btnNext.setOnClickListener(v -> playNext());
-        btnPrev.setOnClickListener(v -> playPrevious());
+        btnNext.setOnClickListener(v -> playerManager.playNext());
+        btnPrev.setOnClickListener(v -> playerManager.playPrevious());
+        
+        btnShuffle.setOnClickListener(v -> playerManager.toggleShuffle());
+        btnRepeat.setOnClickListener(v -> playerManager.toggleRepeat());
 
         btnFavorite.setOnClickListener(v -> {
+            Song currentSong = playerManager.getCurrentSong();
             if (currentSong != null) {
                 currentSong.setFavorite(!currentSong.isFavorite());
                 viewModel.updateSong(currentSong);
@@ -101,44 +104,30 @@ public class MusicPlayerActivity extends AppCompatActivity {
             }
         });
 
-        btnShuffle.setOnClickListener(v -> {
-            isShuffle = !isShuffle;
-            btnShuffle.setColorFilter(isShuffle ? getResources().getColor(R.color.accent_primary) : getResources().getColor(R.color.text_secondary));
-            Toast.makeText(this, isShuffle ? "Shuffle On" : "Shuffle Off", Toast.LENGTH_SHORT).show();
-        });
-
-        btnRepeat.setOnClickListener(v -> {
-            isRepeat = !isRepeat;
-            btnRepeat.setColorFilter(isRepeat ? getResources().getColor(R.color.accent_primary) : getResources().getColor(R.color.text_secondary));
-            Toast.makeText(this, isRepeat ? "Repeat On" : "Repeat Off", Toast.LENGTH_SHORT).show();
-            if (mediaPlayer != null) {
-                mediaPlayer.setLooping(isRepeat);
-            }
-        });
-
         seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                if (fromUser && mediaPlayer != null && isPrepared) {
-                    mediaPlayer.seekTo(progress);
+                if (fromUser) {
+                    playerManager.seekTo(progress);
                     tvCurrentTime.setText(formatTime(progress));
                 }
             }
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {
-                handler.removeCallbacks(updateSeekBarTask);
-            }
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {
-                if (isPrepared) {
-                    handler.post(updateSeekBarTask);
-                }
-            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
         });
     }
 
+    private void setupRotationAnimation() {
+        rotationAnimator = ObjectAnimator.ofFloat(ivPlayerImage, "rotation", 0f, 360f);
+        rotationAnimator.setDuration(15000);
+        rotationAnimator.setRepeatCount(ObjectAnimator.INFINITE);
+        rotationAnimator.setInterpolator(new LinearInterpolator());
+    }
+
     private void updateUI() {
+        Song currentSong = playerManager.getCurrentSong();
         if (currentSong == null) return;
+        
         tvTitle.setText(currentSong.getTitle());
         tvArtist.setText(currentSong.getArtist());
         updateFavoriteIcon();
@@ -146,12 +135,29 @@ public class MusicPlayerActivity extends AppCompatActivity {
                 .load(currentSong.getImageUrl())
                 .placeholder(android.R.drawable.ic_menu_report_image)
                 .into(ivPlayerImage);
-        
-        tvCurrentTime.setText("0:00");
-        tvTotalTime.setText("0:30"); // Default for previews
+
+        btnShuffle.setColorFilter(playerManager.isShuffle() ? 
+                getResources().getColor(R.color.accent_primary) : getResources().getColor(R.color.text_secondary));
+        btnRepeat.setColorFilter(playerManager.isRepeat() ? 
+                getResources().getColor(R.color.accent_primary) : getResources().getColor(R.color.text_secondary));
+
+        if (playerManager.isPlaying()) {
+            btnPlayPause.setImageResource(android.R.drawable.ic_media_pause);
+            if (rotationAnimator.isPaused()) {
+                rotationAnimator.resume();
+            } else if (!rotationAnimator.isRunning()) {
+                rotationAnimator.start();
+            }
+        } else {
+            btnPlayPause.setImageResource(android.R.drawable.ic_media_play);
+            if (rotationAnimator.isRunning()) {
+                rotationAnimator.pause();
+            }
+        }
     }
 
     private void updateFavoriteIcon() {
+        Song currentSong = playerManager.getCurrentSong();
         if (currentSong == null) return;
         btnFavorite.setImageResource(currentSong.isFavorite() ? 
                 android.R.drawable.btn_star_big_on : android.R.drawable.btn_star_big_off);
@@ -162,136 +168,45 @@ public class MusicPlayerActivity extends AppCompatActivity {
         }
     }
 
-    private void setupRotationAnimation() {
-        rotationAnimator = ObjectAnimator.ofFloat(ivPlayerImage, "rotation", 0f, 360f);
-        rotationAnimator.setDuration(15000);
-        rotationAnimator.setRepeatCount(ObjectAnimator.INFINITE);
-        rotationAnimator.setInterpolator(new LinearInterpolator());
-    }
-
-    private void setupPlayer() {
-        if (currentSong == null || currentSong.getAudioUrl() == null || currentSong.getAudioUrl().isEmpty()) {
-            Toast.makeText(this, "Audio URL is missing", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        if (mediaPlayer != null) {
-            mediaPlayer.release();
-        }
-        mediaPlayer = new MediaPlayer();
-        mediaPlayer.setAudioAttributes(
-                new AudioAttributes.Builder()
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .build()
-        );
-
-        try {
-            isPrepared = false;
-            mediaPlayer.setDataSource(currentSong.getAudioUrl());
-            mediaPlayer.prepareAsync();
-            mediaPlayer.setOnPreparedListener(mp -> {
-                isPrepared = true;
-                seekBar.setMax(mediaPlayer.getDuration());
-                tvTotalTime.setText(formatTime(mediaPlayer.getDuration()));
-                mediaPlayer.setLooping(isRepeat);
-                playMusic();
-            });
-            mediaPlayer.setOnCompletionListener(mp -> {
-                if (!isRepeat) {
-                    playNext();
-                }
-            });
-            mediaPlayer.setOnErrorListener((mp, what, extra) -> {
-                isPrepared = false;
-                Toast.makeText(this, "Playback Error: " + what, Toast.LENGTH_SHORT).show();
-                return false;
-            });
-        } catch (IOException e) {
-            Toast.makeText(this, "Error loading audio", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private void playNext() {
-        if (songList == null || songList.isEmpty()) return;
-        if (isShuffle) {
-            currentPosition = (int) (Math.random() * songList.size());
-        } else {
-            currentPosition = (currentPosition + 1) % songList.size();
-        }
-        currentSong = songList.get(currentPosition);
-        updateUI();
-        setupPlayer();
-    }
-
-    private void playPrevious() {
-        if (songList == null || songList.isEmpty()) return;
-        currentPosition = (currentPosition - 1 + songList.size()) % songList.size();
-        currentSong = songList.get(currentPosition);
-        updateUI();
-        setupPlayer();
-    }
-
-    private void playMusic() {
-        if (mediaPlayer != null && isPrepared) {
-            mediaPlayer.start();
-            isPlaying = true;
-            btnPlayPause.setImageResource(android.R.drawable.ic_media_pause);
-            if (rotationAnimator.isPaused()) {
-                rotationAnimator.resume();
-            } else {
-                rotationAnimator.start();
-            }
-            handler.post(updateSeekBarTask);
-        }
-    }
-
-    private void pauseMusic() {
-        if (mediaPlayer != null && isPrepared) {
-            mediaPlayer.pause();
-            isPlaying = false;
-            btnPlayPause.setImageResource(android.R.drawable.ic_media_play);
-            rotationAnimator.pause();
-            handler.removeCallbacks(updateSeekBarTask);
-        }
-    }
-
-    private final Runnable updateSeekBarTask = new Runnable() {
-        @Override
-        public void run() {
-            if (mediaPlayer != null && isPrepared && isPlaying) {
-                int currentPos = mediaPlayer.getCurrentPosition();
-                seekBar.setProgress(currentPos);
-                tvCurrentTime.setText(formatTime(currentPos));
-                handler.postDelayed(this, 1000);
-            }
-        }
-    };
-
     private String formatTime(int milliseconds) {
         int minutes = (milliseconds / 1000) / 60;
         int seconds = (milliseconds / 1000) % 60;
         return String.format(Locale.getDefault(), "%d:%02d", minutes, seconds);
     }
 
+    private final MusicPlayerManager.PlayerStateListener playerStateListener = new MusicPlayerManager.PlayerStateListener() {
+        @Override
+        public void onStateChanged() {
+            updateUI();
+        }
+
+        @Override
+        public void onProgressChanged(int progress, int duration) {
+            seekBar.setMax(duration);
+            seekBar.setProgress(progress);
+            tvCurrentTime.setText(formatTime(progress));
+            tvTotalTime.setText(formatTime(duration));
+        }
+    };
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        playerManager.addListener(playerStateListener);
+        updateUI();
+    }
+
     @Override
     protected void onPause() {
         super.onPause();
-        // Keep playing in background or pause?
-        // For standard micro-projects, we often keep it playing until destroy
+        playerManager.removeListener(playerStateListener);
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        if (mediaPlayer != null) {
-            mediaPlayer.release();
-            mediaPlayer = null;
-        }
         if (rotationAnimator != null) {
             rotationAnimator.cancel();
         }
-        isPrepared = false;
-        handler.removeCallbacks(updateSeekBarTask);
     }
 }

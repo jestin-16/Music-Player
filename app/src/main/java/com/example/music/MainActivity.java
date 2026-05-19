@@ -5,9 +5,13 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.View;
+import android.widget.ImageView;
+import android.widget.ImageButton;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import com.bumptech.glide.Glide;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -22,6 +26,7 @@ import com.example.music.adapter.SongAdapter;
 import com.example.music.model.Mood;
 import com.example.music.model.Song;
 import com.example.music.viewmodel.MusicViewModel;
+import com.google.android.material.card.MaterialCardView;
 
 import java.io.Serializable;
 import java.util.ArrayList;
@@ -36,14 +41,24 @@ public class MainActivity extends AppCompatActivity
     private List<Song> trendingSongs = new ArrayList<>();
     private TextView tvHomeHeader;
 
+    // Mini Player views
+    private MaterialCardView cvMiniPlayer;
+    private ImageView ivMiniImage;
+    private TextView tvMiniTitle, tvMiniArtist;
+    private ImageButton btnMiniPlayPause, btnMiniNext;
+    private MusicPlayerManager playerManager;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
         viewModel = new ViewModelProvider(this).get(MusicViewModel.class);
+        playerManager = MusicPlayerManager.getInstance();
         pbHomeLoading = findViewById(R.id.pb_home_loading);
         tvHomeHeader = findViewById(R.id.tv_home_header);
+
+        initMiniPlayer();
 
         // --- Setup User Header & Welcome ---
         SharedPreferences prefs = getSharedPreferences("user_prefs", MODE_PRIVATE);
@@ -126,6 +141,75 @@ public class MainActivity extends AppCompatActivity
         });
     }
 
+    private void initMiniPlayer() {
+        cvMiniPlayer = findViewById(R.id.cv_mini_player);
+        ivMiniImage = findViewById(R.id.iv_mini_image);
+        tvMiniTitle = findViewById(R.id.tv_mini_title);
+        tvMiniArtist = findViewById(R.id.tv_mini_artist);
+        btnMiniPlayPause = findViewById(R.id.btn_mini_play_pause);
+        btnMiniNext = findViewById(R.id.btn_mini_next);
+
+        cvMiniPlayer.setOnClickListener(v -> {
+            Intent intent = new Intent(MainActivity.this, MusicPlayerActivity.class);
+            startActivity(intent);
+        });
+
+        btnMiniPlayPause.setOnClickListener(v -> {
+            if (playerManager.isPlaying()) {
+                playerManager.pause();
+            } else {
+                playerManager.resume();
+            }
+        });
+
+        btnMiniNext.setOnClickListener(v -> playerManager.playNext());
+    }
+
+    private void updateMiniPlayer() {
+        Song currentSong = playerManager.getCurrentSong();
+        if (currentSong != null) {
+            cvMiniPlayer.setVisibility(View.VISIBLE);
+            tvMiniTitle.setText(currentSong.getTitle());
+            tvMiniArtist.setText(currentSong.getArtist());
+            Glide.with(this)
+                    .load(currentSong.getImageUrl())
+                    .placeholder(android.R.drawable.ic_menu_report_image)
+                    .into(ivMiniImage);
+
+            if (playerManager.isPlaying()) {
+                btnMiniPlayPause.setImageResource(android.R.drawable.ic_media_pause);
+            } else {
+                btnMiniPlayPause.setImageResource(android.R.drawable.ic_media_play);
+            }
+        } else {
+            cvMiniPlayer.setVisibility(View.GONE);
+        }
+    }
+
+    private final MusicPlayerManager.PlayerStateListener playerStateListener = new MusicPlayerManager.PlayerStateListener() {
+        @Override
+        public void onStateChanged() {
+            updateMiniPlayer();
+        }
+
+        @Override
+        public void onProgressChanged(int progress, int duration) {
+        }
+    };
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        playerManager.addListener(playerStateListener);
+        updateMiniPlayer();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        playerManager.removeListener(playerStateListener);
+    }
+
     private void showLogoutDialog() {
         new AlertDialog.Builder(this)
                 .setTitle("Logout")
@@ -155,10 +239,8 @@ public class MainActivity extends AppCompatActivity
             Toast.makeText(this, "Audio preview not available", Toast.LENGTH_SHORT).show();
             return;
         }
+        playerManager.playSong(songList, position);
         Intent intent = new Intent(this, MusicPlayerActivity.class);
-        intent.putExtra("SONG", song);
-        intent.putExtra("SONG_LIST", (Serializable) songList);
-        intent.putExtra("POSITION", position);
         startActivity(intent);
     }
 

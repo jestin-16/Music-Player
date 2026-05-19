@@ -34,4 +34,7 @@ public interface SongDao {
 
     @Query("DELETE FROM songs WHERE id = :songId")
     void deleteSongById(long songId);
+
+    @Query("DELETE FROM songs")
+    void deleteAllSongs();
 }

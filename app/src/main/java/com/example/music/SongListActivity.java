@@ -65,6 +65,8 @@ public class SongListActivity extends AppCompatActivity implements SongAdapter.O
         if (!"Favorites".equals(selectedMood)) {
             pbLoading.setVisibility(View.VISIBLE);
             viewModel.searchSongs(selectedMood);
+        } else {
+            pbLoading.setVisibility(View.GONE);
         }
 
         observeSongs();
@@ -97,10 +99,8 @@ public class SongListActivity extends AppCompatActivity implements SongAdapter.O
             Toast.makeText(this, "Audio preview not available", Toast.LENGTH_SHORT).show();
             return;
         }
+        MusicPlayerManager.getInstance().playSong(songList, position);
         Intent intent = new Intent(this, MusicPlayerActivity.class);
-        intent.putExtra("SONG", song);
-        intent.putExtra("SONG_LIST", (Serializable) songList);
-        intent.putExtra("POSITION", position);
         startActivity(intent);
     }
 
