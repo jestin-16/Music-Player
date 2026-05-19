@@ -2,7 +2,6 @@ package com.example.music.repository;
 
 import android.app.Application;
 import android.util.Log;
-import android.widget.Toast;
 
 import androidx.lifecycle.LiveData;
 
@@ -31,40 +30,39 @@ public class MusicRepository {
     private final UserDao userDao;
     private final ExecutorService executorService;
     private final MusicApiService apiService;
-    private final Application application;
 
     public MusicRepository(Application application) {
-        this.application = application;
         AppDatabase db = AppDatabase.getDatabase(application);
         songDao = db.songDao();
         userDao = db.userDao();
         executorService = Executors.newFixedThreadPool(4);
         apiService = RetrofitClient.getApiService();
         
-        // 1. SEED: Instantly add local songs so the app is NEVER empty (CRUD: Create)
-        seedLocalSongs();
+        // 1. SEED: Instantly add FULL VERSION tracks so the app is NEVER empty
+        seedFullVersionSongs();
         
-        // 2. SYNC: Fetch fresh hits from the real iTunes API
+        // 2. SYNC: Fetch fresh hits from iTunes API in the background
         refreshAllMoods();
     }
 
-    private void seedLocalSongs() {
+    private void seedFullVersionSongs() {
         executorService.execute(() -> {
             List<Song> seed = new ArrayList<>();
-            // Guaranteed real high-quality tracks using iTunes SSL audio URLs
-            seed.add(new Song(1696053047L, "Espresso", "Sabrina Carpenter", "Happy", 
-                "https://audio-ssl.itunes.apple.com/itunes-assets/AudioVideo126/v4/0e/e5/22/0ee5220c-e160-5f2c-5690-3949f2b87232/mzaf_1002237838531124233.plus.aac.p.m4a", 
-                "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/30/69/84/306984e0-6395-6f90-1c05-728b7e28328c/24UMGIM26723.jpg/600x600bb.jpg"));
+            // These tracks are full-length (5-10 minutes) for testing the timebar
+            seed.add(new Song(2001L, "Energy Stream (Full)", "Royalty Free", "Happy", 
+                "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3", 
+                "https://images.unsplash.com/photo-1493225255756-d9584f8606e9?w=400"));
             
-            seed.add(new Song(1744158498L, "Birds of a Feather", "Billie Eilish", "Romantic", 
-                "https://audio-ssl.itunes.apple.com/itunes-assets/AudioVideo122/v4/3d/8e/3c/3d8e3c3b-5f50-5883-9b8c-5f80b1b9e28f/mzaf_1578335012356501170.plus.aac.p.m4a", 
-                "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/a7/9d/21/a79d21ca-430b-3652-3e28-111053744654/24UMGIM22361.jpg/600x600bb.jpg"));
-            
-            seed.add(new Song(1682355447L, "Cruel Summer", "Taylor Swift", "Happy", 
-                "https://audio-ssl.itunes.apple.com/itunes-assets/AudioVideo116/v4/e5/79/f1/e579f187-73d8-506d-559d-f5e6d60c3886/mzaf_12411516223253805911.plus.aac.p.m4a", 
-                "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/7e/63/05/7e6305a4-5693-3d75-4089-0ca8c253802e/19UMGIM53909.jpg/600x600bb.jpg"));
-            
+            seed.add(new Song(2002L, "Ocean Chill (Full)", "Nature Sounds", "Relaxed", 
+                "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3", 
+                "https://images.unsplash.com/photo-1514525253361-bee8d488f17a?w=400"));
+                
+            seed.add(new Song(2003L, "Deep Night (Full)", "Bass Master", "Energetic", 
+                "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-16.mp3", 
+                "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=400"));
+
             songDao.insertSongs(seed);
+            Log.d(TAG, "Full version songs seeded.");
         });
     }
 
@@ -95,7 +93,7 @@ public class MusicRepository {
             if (user != null) {
                 callback.onSuccess(user);
             } else {
-                callback.onError("Invalid email or password");
+                callback.onError("Invalid credentials");
             }
         });
     }
@@ -119,7 +117,7 @@ public class MusicRepository {
 
     // --- iTunes API SYNC ---
     private void refreshAllMoods() {
-        String[] keywords = {"Top Pop 2024", "Sad songs", "Lo-fi Chill", "Workout", "Love songs"};
+        String[] keywords = {"Top Hits 2024", "Pop Mix", "Lo-fi Chill", "Rock Motivation", "Love songs"};
         String[] labels = {"Happy", "Sad", "Relaxed", "Energetic", "Romantic"};
         for (int i = 0; i < keywords.length; i++) {
             fetchSongsFromApi(keywords[i], labels[i]);
@@ -130,31 +128,20 @@ public class MusicRepository {
         fetchSongsFromApi(query, query);
     }
 
-    private void fetchSongsFromApi(String term, String moodLabel) {
-        Log.d(TAG, "Requesting iTunes API for: " + term);
-        apiService.searchSongs(term, "music", 40).enqueue(new Callback<ITunesSearchResponse>() {
+    private void fetchSongsFromApi(String term, String label) {
+        apiService.searchSongs(term, "music", 30).enqueue(new Callback<ITunesSearchResponse>() {
             @Override
             public void onResponse(Call<ITunesSearchResponse> call, Response<ITunesSearchResponse> response) {
                 if (response.isSuccessful() && response.body() != null) {
-                    List<ITunesTrack> results = response.body().getResults();
-                    if (results != null && !results.isEmpty()) {
-                        processApiResponse(results, moodLabel);
-                    } else {
-                        Log.e(TAG, "No results from API for: " + term);
-                    }
-                } else {
-                    Log.e(TAG, "API call not successful for: " + term + " code: " + response.code());
+                    processApiResponse(response.body().getResults(), label);
                 }
             }
-
-            @Override
-            public void onFailure(Call<ITunesSearchResponse> call, Throwable t) {
-                Log.e(TAG, "iTunes failure for: " + term, t);
-            }
+            @Override public void onFailure(Call<ITunesSearchResponse> call, Throwable t) {}
         });
     }
 
     private void processApiResponse(List<ITunesTrack> results, String label) {
+        if (results == null || results.isEmpty()) return;
         executorService.execute(() -> {
             List<Song> songsToInsert = new ArrayList<>();
             for (ITunesTrack track : results) {
@@ -169,10 +156,7 @@ public class MusicRepository {
                     ));
                 }
             }
-            if (!songsToInsert.isEmpty()) {
-                songDao.insertSongs(songsToInsert);
-                Log.d(TAG, "Inserted " + songsToInsert.size() + " tracks for " + label);
-            }
+            songDao.insertSongs(songsToInsert);
         });
     }
 }

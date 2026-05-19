@@ -27,7 +27,8 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 
-public class MainActivity extends AppCompatActivity implements MoodAdapter.OnMoodClickListener, SongAdapter.OnSongClickListener {
+public class MainActivity extends AppCompatActivity
+        implements MoodAdapter.OnMoodClickListener, SongAdapter.OnSongClickListener {
 
     private MusicViewModel viewModel;
     private SongAdapter listenAgainAdapter;
@@ -58,11 +59,13 @@ public class MainActivity extends AppCompatActivity implements MoodAdapter.OnMoo
             searchView.setQueryHint("Search songs...");
             // Hide welcome text when search is expanded to prevent UI overlap
             searchView.setOnSearchClickListener(v -> {
-                if (tvHomeHeader != null) tvHomeHeader.setVisibility(View.GONE);
+                if (tvHomeHeader != null)
+                    tvHomeHeader.setVisibility(View.GONE);
             });
             // Show welcome text back when search is closed
             searchView.setOnCloseListener(() -> {
-                if (tvHomeHeader != null) tvHomeHeader.setVisibility(View.VISIBLE);
+                if (tvHomeHeader != null)
+                    tvHomeHeader.setVisibility(View.VISIBLE);
                 return false;
             });
             searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
@@ -91,12 +94,12 @@ public class MainActivity extends AppCompatActivity implements MoodAdapter.OnMoo
             rvMoods.setNestedScrollingEnabled(false);
 
             List<Mood> moods = new ArrayList<>();
-            moods.add(new Mood(1, "Happy", android.R.drawable.ic_menu_compass, Color.parseColor("#FBC02D")));
-            moods.add(new Mood(2, "Sad", android.R.drawable.ic_menu_close_clear_cancel, Color.parseColor("#1976D2")));
-            moods.add(new Mood(3, "Relaxed", android.R.drawable.ic_menu_view, Color.parseColor("#388E3C")));
-            moods.add(new Mood(4, "Energetic", android.R.drawable.ic_menu_send, Color.parseColor("#D32F2F")));
-            moods.add(new Mood(5, "Romantic", android.R.drawable.ic_menu_share, Color.parseColor("#C2185B")));
-            moods.add(new Mood(6, "Favorites", android.R.drawable.btn_star_big_on, Color.parseColor("#7B1FA2")));
+            moods.add(new Mood(1, "Happy", android.R.drawable.ic_menu_compass, Color.parseColor("#FFB703")));
+            moods.add(new Mood(2, "Sad", android.R.drawable.ic_menu_close_clear_cancel, Color.parseColor("#219EBC")));
+            moods.add(new Mood(3, "Relaxed", android.R.drawable.ic_menu_view, Color.parseColor("#48CAE4")));
+            moods.add(new Mood(4, "Energetic", android.R.drawable.ic_menu_send, Color.parseColor("#FB8500")));
+            moods.add(new Mood(5, "Romantic", android.R.drawable.ic_menu_share, Color.parseColor("#FF006E")));
+            moods.add(new Mood(6, "Favorites", android.R.drawable.btn_star_big_on, Color.parseColor("#8338EC")));
 
             rvMoods.setAdapter(new MoodAdapter(moods, this));
         }
@@ -110,12 +113,15 @@ public class MainActivity extends AppCompatActivity implements MoodAdapter.OnMoo
         }
 
         // Populate Listen Again with real tracks
-        if (pbHomeLoading != null) pbHomeLoading.setVisibility(View.VISIBLE);
+        if (pbHomeLoading != null)
+            pbHomeLoading.setVisibility(View.VISIBLE);
         viewModel.getSongsByMood("Happy").observe(this, songs -> {
             if (songs != null && !songs.isEmpty()) {
-                if (pbHomeLoading != null) pbHomeLoading.setVisibility(View.GONE);
+                if (pbHomeLoading != null)
+                    pbHomeLoading.setVisibility(View.GONE);
                 this.trendingSongs = songs;
-                if (listenAgainAdapter != null) listenAgainAdapter.setSongs(songs);
+                if (listenAgainAdapter != null)
+                    listenAgainAdapter.setSongs(songs);
             }
         });
     }

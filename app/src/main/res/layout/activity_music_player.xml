@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/yt_black"
+    android:background="@drawable/gradient_bg"
     android:padding="24dp">
 
     <!-- Top Bar -->
@@ -21,13 +21,16 @@
     <!-- Album Art -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/cv_album_art"
-        android:layout_width="match_parent"
-        android:layout_height="320dp"
+        android:layout_width="280dp"
+        android:layout_height="280dp"
         android:layout_below="@id/btn_back"
         android:layout_marginTop="32dp"
-        app:cardCornerRadius="16dp"
-        app:cardElevation="8dp"
-        app:cardBackgroundColor="@color/yt_dark_grey">
+        android:layout_centerHorizontal="true"
+        app:cardCornerRadius="140dp"
+        app:cardElevation="16dp"
+        app:strokeWidth="2dp"
+        app:strokeColor="#33FFFFFF"
+        app:cardBackgroundColor="@color/bg_card_glass">
 
         <ImageView
             android:id="@+id/iv_player_image"
@@ -92,8 +95,9 @@
         android:layout_height="wrap_content"
         android:layout_below="@id/ll_details"
         android:layout_marginTop="32dp"
-        android:progressTint="@color/yt_red"
-        android:thumbTint="@color/yt_red" />
+        android:progressTint="@color/accent_primary"
+        android:thumbTint="@color/accent_secondary"
+        android:progressBackgroundTint="@color/text_secondary" />
 
     <RelativeLayout
         android:id="@+id/rl_time"
@@ -132,6 +136,15 @@
         android:orientation="horizontal">
 
         <ImageButton
+            android:id="@+id/btn_shuffle"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginEnd="16dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@android:drawable/ic_menu_sort_by_size"
+            app:tint="@color/text_secondary" />
+
+        <ImageButton
             android:id="@+id/btn_prev"
             android:layout_width="56dp"
             android:layout_height="56dp"
@@ -143,12 +156,12 @@
             android:id="@+id/btn_play_pause"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="32dp"
+            android:layout_marginHorizontal="24dp"
             android:src="@android:drawable/ic_media_play"
             app:fabSize="normal"
-            app:backgroundTint="@color/white"
-            app:tint="@color/black"
-            app:elevation="0dp"
+            app:backgroundTint="@color/accent_primary"
+            app:tint="@color/white"
+            app:elevation="8dp"
             app:borderWidth="0dp" />
 
         <ImageButton
@@ -158,6 +171,15 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@android:drawable/ic_media_next"
             app:tint="@color/white" />
+
+        <ImageButton
+            android:id="@+id/btn_repeat"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="16dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@android:drawable/ic_menu_revert"
+            app:tint="@color/text_secondary" />
 
     </LinearLayout>
 

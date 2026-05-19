@@ -2,16 +2,16 @@
     <!-- Base application theme. -->
     <style name="Base.Theme.Music" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <!-- Customize your light theme here. -->
-        <item name="colorPrimary">@color/yt_red</item>
-        <item name="colorPrimaryVariant">#CC0000</item>
+        <item name="colorPrimary">@color/accent_primary</item>
+        <item name="colorPrimaryVariant">@color/accent_secondary</item>
         <item name="colorOnPrimary">@color/white</item>
         <!-- Secondary brand color. -->
         <item name="colorSecondary">@color/white</item>
         <item name="colorSecondaryVariant">@color/text_secondary</item>
         <item name="colorOnSecondary">@color/black</item>
 
-        <item name="android:windowBackground">@color/yt_black</item>
-        <item name="android:statusBarColor">@color/yt_black</item>
+        <item name="android:windowBackground">@color/bg_dark</item>
+        <item name="android:statusBarColor">@color/bg_dark</item>
     </style>
 
     <style name="Theme.Music" parent="Base.Theme.Music" />

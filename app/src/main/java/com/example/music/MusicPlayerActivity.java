@@ -1,9 +1,11 @@
 package com.example.music;
 
+import android.animation.ObjectAnimator;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
 import android.os.Bundle;
 import android.os.Handler;
+import android.view.animation.LinearInterpolator;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.SeekBar;
@@ -30,15 +32,18 @@ public class MusicPlayerActivity extends AppCompatActivity {
     private TextView tvTitle, tvArtist, tvCurrentTime, tvTotalTime;
     private SeekBar seekBar;
     private FloatingActionButton btnPlayPause;
-    private ImageButton btnPrev, btnNext, btnFavorite, btnBack;
+    private ImageButton btnPrev, btnNext, btnFavorite, btnBack, btnShuffle, btnRepeat;
     private MediaPlayer mediaPlayer;
     private final Handler handler = new Handler();
+    private ObjectAnimator rotationAnimator;
     private Song currentSong;
     private List<Song> songList;
     private int currentPosition;
     private MusicViewModel viewModel;
     private boolean isPlaying = false;
     private boolean isPrepared = false;
+    private boolean isShuffle = false;
+    private boolean isRepeat = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -67,7 +72,10 @@ public class MusicPlayerActivity extends AppCompatActivity {
         btnNext = findViewById(R.id.btn_next);
         btnFavorite = findViewById(R.id.btn_favorite_player);
         btnBack = findViewById(R.id.btn_back);
+        btnShuffle = findViewById(R.id.btn_shuffle);
+        btnRepeat = findViewById(R.id.btn_repeat);
 
+        setupRotationAnimation();
         updateUI();
         setupPlayer();
 
@@ -90,6 +98,21 @@ public class MusicPlayerActivity extends AppCompatActivity {
                 currentSong.setFavorite(!currentSong.isFavorite());
                 viewModel.updateSong(currentSong);
                 updateFavoriteIcon();
+            }
+        });
+
+        btnShuffle.setOnClickListener(v -> {
+            isShuffle = !isShuffle;
+            btnShuffle.setColorFilter(isShuffle ? getResources().getColor(R.color.accent_primary) : getResources().getColor(R.color.text_secondary));
+            Toast.makeText(this, isShuffle ? "Shuffle On" : "Shuffle Off", Toast.LENGTH_SHORT).show();
+        });
+
+        btnRepeat.setOnClickListener(v -> {
+            isRepeat = !isRepeat;
+            btnRepeat.setColorFilter(isRepeat ? getResources().getColor(R.color.accent_primary) : getResources().getColor(R.color.text_secondary));
+            Toast.makeText(this, isRepeat ? "Repeat On" : "Repeat Off", Toast.LENGTH_SHORT).show();
+            if (mediaPlayer != null) {
+                mediaPlayer.setLooping(isRepeat);
             }
         });
 
@@ -133,10 +156,17 @@ public class MusicPlayerActivity extends AppCompatActivity {
         btnFavorite.setImageResource(currentSong.isFavorite() ? 
                 android.R.drawable.btn_star_big_on : android.R.drawable.btn_star_big_off);
         if (currentSong.isFavorite()) {
-            btnFavorite.setColorFilter(getResources().getColor(R.color.yt_red));
+            btnFavorite.setColorFilter(getResources().getColor(R.color.accent_primary));
         } else {
             btnFavorite.setColorFilter(getResources().getColor(R.color.white));
         }
+    }
+
+    private void setupRotationAnimation() {
+        rotationAnimator = ObjectAnimator.ofFloat(ivPlayerImage, "rotation", 0f, 360f);
+        rotationAnimator.setDuration(15000);
+        rotationAnimator.setRepeatCount(ObjectAnimator.INFINITE);
+        rotationAnimator.setInterpolator(new LinearInterpolator());
     }
 
     private void setupPlayer() {
@@ -164,9 +194,14 @@ public class MusicPlayerActivity extends AppCompatActivity {
                 isPrepared = true;
                 seekBar.setMax(mediaPlayer.getDuration());
                 tvTotalTime.setText(formatTime(mediaPlayer.getDuration()));
+                mediaPlayer.setLooping(isRepeat);
                 playMusic();
             });
-            mediaPlayer.setOnCompletionListener(mp -> playNext());
+            mediaPlayer.setOnCompletionListener(mp -> {
+                if (!isRepeat) {
+                    playNext();
+                }
+            });
             mediaPlayer.setOnErrorListener((mp, what, extra) -> {
                 isPrepared = false;
                 Toast.makeText(this, "Playback Error: " + what, Toast.LENGTH_SHORT).show();
@@ -179,7 +214,11 @@ public class MusicPlayerActivity extends AppCompatActivity {
 
     private void playNext() {
         if (songList == null || songList.isEmpty()) return;
-        currentPosition = (currentPosition + 1) % songList.size();
+        if (isShuffle) {
+            currentPosition = (int) (Math.random() * songList.size());
+        } else {
+            currentPosition = (currentPosition + 1) % songList.size();
+        }
         currentSong = songList.get(currentPosition);
         updateUI();
         setupPlayer();
@@ -198,6 +237,11 @@ public class MusicPlayerActivity extends AppCompatActivity {
             mediaPlayer.start();
             isPlaying = true;
             btnPlayPause.setImageResource(android.R.drawable.ic_media_pause);
+            if (rotationAnimator.isPaused()) {
+                rotationAnimator.resume();
+            } else {
+                rotationAnimator.start();
+            }
             handler.post(updateSeekBarTask);
         }
     }
@@ -207,6 +251,7 @@ public class MusicPlayerActivity extends AppCompatActivity {
             mediaPlayer.pause();
             isPlaying = false;
             btnPlayPause.setImageResource(android.R.drawable.ic_media_play);
+            rotationAnimator.pause();
             handler.removeCallbacks(updateSeekBarTask);
         }
     }
@@ -242,6 +287,9 @@ public class MusicPlayerActivity extends AppCompatActivity {
         if (mediaPlayer != null) {
             mediaPlayer.release();
             mediaPlayer = null;
+        }
+        if (rotationAnimator != null) {
+            rotationAnimator.cancel();
         }
         isPrepared = false;
         handler.removeCallbacks(updateSeekBarTask);
